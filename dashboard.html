@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXORA Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b14;color:white;font-family:Arial;padding:22px}
+h1{text-align:center;color:#a78bfa;letter-spacing:5px;margin:35px}
+.card{max-width:450px;margin:20px auto;background:#111827;border:1px solid #293047;border-radius:18px;padding:24px}
+.item{background:#080b14;padding:18px;border-radius:12px;margin:15px 0;overflow-wrap:anywhere}
+small{color:#9299ad}
+.green{color:#86efac}
+button{width:100%;padding:15px;border:0;border-radius:10px;background:#b91c1c;color:white;font-weight:bold;font-size:16px;margin-top:15px}
+</style>
+</head>
+<body>
+<h1>NEXORA</h1>
+<div class="card">
+<h2>USER DASHBOARD</h2>
+<div class="item"><small>ACCOUNT STATUS</small><h3 class="green" id="status">Loading...</h3></div>
+<div class="item"><small>ACCESS KEY</small><p id="key">Loading...</p></div>
+<div class="item"><small>TIME REMAINING</small><h3 id="remaining">Loading...</h3></div>
+<div class="item"><small>EXPIRES</small><p id="expiry">Loading...</p></div>
+<button onclick="logout()">LOGOUT</button>
+</div>
+<script>
+let remaining=0;
+function displayTime(){
+ const seconds=Math.max(0,Math.floor(remaining/1000));
+ const d=Math.floor(seconds/86400);
+ const h=Math.floor(seconds%86400/3600);
+ const m=Math.floor(seconds%3600/60);
+ const s=seconds%60;
+ document.getElementById("remaining").textContent=
+ `${d} Days ${h} Hours ${m} Minutes ${s} Seconds`;
+ if(remaining>0)remaining-=1000;
+}
+async function load(){
+ try{
+  const r=await fetch("/key/me");
+  if(!r.ok){location.href="/";return}
+  const d=await r.json();
+  document.getElementById("status").textContent=d.status;
+  document.getElementById("key").textContent=d.key;
+  document.getElementById("expiry").textContent=new Date(d.expires).toLocaleString();
+  remaining=d.remaining;
+  displayTime();
+  setInterval(displayTime,1000);
+ }catch(e){location.href="/"}
+}
+async function logout(){
+ await fetch("/key/logout",{method:"POST"});
+ location.href="/";
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXORA Admin Pro</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b14;color:white;
+ font-family:Arial,sans-serif;padding:20px;
+}
+h1{
+ text-align:center;color:#a78bfa;
+ letter-spacing:6px;margin:30px 0;
+}
+.card{
+ max-width:520px;margin:20px auto;
+ background:#111827;padding:22px;
+ border:1px solid #293047;border-radius:18px;
+}
+input,select,button{
+ width:100%;padding:15px;margin:9px 0;
+ border-radius:10px;font-size:15px;
+}
+input,select{
+ background:#080b14;color:white;
+ border:1px solid #343c55;
+}
+button{
+ border:0;color:white;font-weight:bold;
+ background:linear-gradient(90deg,#7c3aed,#2563eb);
+}
+button:disabled{opacity:.6}
+.stats{
+ display:grid;grid-template-columns:1fr 1fr;
+ gap:12px;margin-top:18px;
+}
+.stat{
+ background:#080b14;padding:18px;
+ border-radius:12px;text-align:center;
+}
+.stat strong{display:block;font-size:27px;margin-top:10px}
+.green{color:#86efac}
+.red{color:#f87171}
+.purple{color:#c4b5fd}
+.keyitem{
+ background:#080b14;padding:17px;
+ border-radius:13px;margin:14px 0;
+ overflow-wrap:anywhere;
+}
+.keytext{font-size:16px;font-weight:bold}
+.actions{
+ display:grid;grid-template-columns:1fr 1fr;gap:8px;
+}
+.copy{background:#334155}
+.delete{background:#b91c1c}
+#message{color:#86efac;text-align:center}
+small{color:#9299ad}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+<h1>NEXORA</h1>
+
+<div class="card">
+<h2>ADMIN LOGIN</h2>
+
+<input id="password" type="password"
+placeholder="Enter admin password">
+
+<button onclick="login()">LOGIN</button>
+<p id="message"></p>
+
+<div id="panel" class="hidden">
+
+<hr>
+
+<h2>DASHBOARD OVERVIEW</h2>
+
+<div class="stats">
+ <div class="stat">
+  <small>TOTAL KEYS</small>
+  <strong id="total">0</strong>
+ </div>
+ <div class="stat">
+  <small>ACTIVE KEYS</small>
+  <strong class="green" id="active">0</strong>
+ </div>
+ <div class="stat">
+  <small>EXPIRED KEYS</small>
+  <strong class="red" id="expired">0</strong>
+ </div>
+ <div class="stat">
+  <small>STATUS</small>
+  <strong class="purple">ONLINE</strong>
+ </div>
+</div>
+
+<hr>
+
+<h2>GENERATE ACCESS KEY</h2>
+
+<select id="days">
+ <option value="1">1 Day</option>
+ <option value="7">7 Days</option>
+ <option value="30">30 Days</option>
+</select>
+
+<button onclick="generate()">GENERATE NEW KEY</button>
+<p id="newkey"></p>
+
+<hr>
+
+<h2>ALL ACCESS KEYS</h2>
+
+<input id="search"
+placeholder="Search Access Key..."
+oninput="renderKeys()">
+
+<button onclick="loadKeys()">REFRESH KEY LIST</button>
+
+<div id="keylist"></div>
+
+</div>
+</div>
+
+<script>
+let allKeys=[];
+
+async function login(){
+ const msg=document.getElementById("message");
+
+ try{
+  const r=await fetch("/admin/login",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    password:document.getElementById("password").value
+   })
+  });
+
+  const d=await r.json();
+
+  if(!r.ok){
+   msg.textContent=d.error;
+   return;
+  }
+
+  document.getElementById("panel").classList.remove("hidden");
+  msg.textContent="Admin Login Successful";
+  loadKeys();
+
+ }catch(e){
+  msg.textContent="Server connection failed";
+ }
+}
+
+async function generate(){
+ const out=document.getElementById("newkey");
+ out.textContent="Generating...";
+
+ try{
+  const r=await fetch("/admin/generate",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    days:document.getElementById("days").value
+   })
+  });
+
+  const d=await r.json();
+
+  if(!r.ok){
+   out.textContent=d.error;
+   return;
+  }
+
+  out.textContent="NEW KEY: "+d.key;
+  loadKeys();
+
+ }catch(e){
+  out.textContent="Generation failed";
+ }
+}
+
+async function loadKeys(){
+ try{
+  const r=await fetch("/admin/keys");
+  if(!r.ok)return;
+
+  allKeys=await r.json();
+
+  const active=allKeys.filter(k=>k.status==="Active").length;
+  const expired=allKeys.length-active;
+
+  document.getElementById("total").textContent=allKeys.length;
+  document.getElementById("active").textContent=active;
+  document.getElementById("expired").textContent=expired;
+
+  renderKeys();
+
+ }catch(e){
+  document.getElementById("keylist").textContent="Could not load keys";
+ }
+}
+
+function renderKeys(){
+ const list=document.getElementById("keylist");
+ const query=document.getElementById("search").value.toLowerCase();
+
+ list.replaceChildren();
+
+ const filtered=allKeys.filter(k=>
+  k.key.toLowerCase().includes(query)
+ );
+
+ if(filtered.length===0){
+  list.textContent="No matching keys found.";
+  return;
+ }
+
+ filtered.forEach(k=>{
+  const box=document.createElement("div");
+  box.className="keyitem";
+
+  const key=document.createElement("p");
+  key.className="keytext";
+  key.textContent=k.key;
+
+  const status=document.createElement("p");
+  status.className=k.status==="Active"?"green":"red";
+  status.textContent=k.status;
+
+  const expiry=document.createElement("p");
+  expiry.textContent="Expires: "+new Date(k.expires).toLocaleString();
+
+  const actions=document.createElement("div");
+  actions.className="actions";
+
+  const copy=document.createElement("button");
+  copy.className="copy";
+  copy.textContent="COPY KEY";
+  copy.onclick=()=>copyKey(k.key);
+
+  const del=document.createElement("button");
+  del.className="delete";
+  del.textContent="DELETE KEY";
+  del.onclick=()=>deleteKey(k.key);
+
+  actions.append(copy,del);
+  box.append(key,status,expiry,actions);
+  list.appendChild(box);
+ });
+}
+
+async function copyKey(key){
+ try{
+  await navigator.clipboard.writeText(key);
+  document.getElementById("message").textContent="Key copied!";
+ }catch(e){
+  document.getElementById("message").textContent=
+   "Copy unavailable in this browser";
+ }
+}
+
+async function deleteKey(key){
+ if(!confirm("Delete this access key?"))return;
+
+ try{
+  const r=await fetch("/admin/keys/"+encodeURIComponent(key),{
+   method:"DELETE"
+  });
+
+  const d=await r.json();
+
+  document.getElementById("message").textContent=
+   r.ok?d.message:d.error;
+
+  loadKeys();
+
+ }catch(e){
+  document.getElementById("message").textContent="Delete failed";
+ }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXORA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b14;color:white;font-family:Arial}
+.container{max-width:430px;margin:auto;padding:25px 20px}
+.logo{text-align:center;margin:60px 0}
+.logo h1{font-size:42px;letter-spacing:6px;color:#a78bfa}
+.logo p{color:#9299ad;letter-spacing:3px}
+.card{background:#111827;border:1px solid #293047;border-radius:20px;padding:25px}
+h2{text-align:center}
+input,button{width:100%;padding:16px;margin-top:18px;border-radius:12px;font-size:16px}
+input{background:#080b14;color:white;border:1px solid #343c55}
+button{background:linear-gradient(90deg,#7c3aed,#2563eb);color:white;border:0;font-weight:bold}
+#message{text-align:center;margin-top:20px}
+.footer{text-align:center;color:#697187;margin-top:35px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="logo">
+<h1>NEXORA</h1>
+<p>GAMING CONTROL PANEL</p>
+</div>
+<div class="card">
+<h2>ACCESS KEY LOGIN</h2>
+<input id="key" placeholder="Enter your access key">
+<button id="btn" onclick="login()">UNLOCK PANEL</button>
+<p id="message"></p>
+</div>
+<div class="footer">NEXORA © 2026</div>
+</div>
+<script>
+async function login(){
+ const msg=document.getElementById("message");
+ const btn=document.getElementById("btn");
+ const key=document.getElementById("key").value.trim();
+ if(!key){msg.textContent="Enter your key";return}
+ btn.disabled=true;
+ msg.textContent="Checking key...";
+ try{
+  const r=await fetch("/key/login",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({key})
+  });
+  const d=await r.json();
+  if(r.ok){
+   location.href="/dashboard.html";
+  }else{
+   msg.textContent=d.error;
+  }
+ }catch(e){msg.textContent="Connection failed"}
+ btn.disabled=false;
+}
+</script>
+</body>
+</html>
