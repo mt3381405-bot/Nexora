@@ -1,40 +1,3 @@
-const express = require("express");
-const session = require("express-session");
-const crypto = require("crypto");
-const fs = require("fs");
-
-const app = express();
-const FILE = "keys.json";
-
-if (!process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET) {
-  console.error("Set ADMIN_PASSWORD and SESSION_SECRET first");
-  process.exit(1);
-}
-
-app.use(express.json());
-app.use(express.urlencoded({extended:true}));
-
-app.use(session({
-  secret:process.env.SESSION_SECRET,
-  resave:false,
-  saveUninitialized:false,
-  cookie:{
-    httpOnly:true,
-    sameSite:"strict",
-    secure:false,
-    maxAge:86400000
-  }
-}));
-
-let keys = fs.existsSync(FILE)
- ? JSON.parse(fs.readFileSync(FILE,"utf8"))
- : [];
-
-function saveKeys(){
- fs.writeFileSync(FILE,JSON.stringify(keys,null,2));
-}
-
-function adminOnly(req,res,next){
 
 const express = require("express");
 const session = require("express-session");
@@ -65,7 +28,7 @@ app.use(session({
     httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 24 * 60 * 60 * 1000
+    maxAge: 86400000
   }
 }));
 
@@ -102,7 +65,6 @@ function userOnly(req, res, next) {
   next();
 }
 
-// Website pages
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
@@ -115,7 +77,6 @@ app.get("/dashboard.html", userOnly, (req, res) => {
   res.sendFile(path.join(__dirname, "dashboard.html"));
 });
 
-// Admin login
 app.post("/admin/login", (req, res) => {
   if (req.body.password !== ADMIN_PASSWORD) {
     return res.status(401).json({ error: "Wrong password" });
@@ -125,7 +86,6 @@ app.post("/admin/login", (req, res) => {
   res.json({ message: "Login successful" });
 });
 
-// Generate access key
 app.post("/admin/generate", adminOnly, (req, res) => {
   const days = Number(req.body.days);
 
@@ -142,11 +102,9 @@ app.post("/admin/generate", adminOnly, (req, res) => {
 
   keys.push(item);
   saveKeys();
-
   res.json(item);
 });
 
-// Get all keys
 app.get("/admin/keys", adminOnly, (req, res) => {
   res.json(keys.map(k => ({
     key: k.key,
@@ -156,10 +114,8 @@ app.get("/admin/keys", adminOnly, (req, res) => {
   })));
 });
 
-// Delete / revoke key
 app.delete("/admin/keys/:key", adminOnly, (req, res) => {
   const before = keys.length;
-
   keys = keys.filter(k => k.key !== req.params.key);
 
   if (keys.length === before) {
@@ -170,25 +126,18 @@ app.delete("/admin/keys/:key", adminOnly, (req, res) => {
   res.json({ message: "Key revoked successfully" });
 });
 
-// User key login
 app.post("/key/login", (req, res) => {
   const key = String(req.body.key || "").trim();
-
-  const item = keys.find(k =>
-    k.key === key && k.expires > Date.now()
-  );
+  const item = keys.find(k => k.key === key && k.expires > Date.now());
 
   if (!item) {
-    return res.status(401).json({
-      error: "Invalid or expired key"
-    });
+    return res.status(401).json({ error: "Invalid or expired key" });
   }
 
   req.session.userKey = item.key;
   res.json({ message: "Access granted" });
 });
 
-// Current user information
 app.get("/key/me", userOnly, (req, res) => {
   const item = keys.find(k => k.key === req.session.userKey);
 
@@ -200,13 +149,11 @@ app.get("/key/me", userOnly, (req, res) => {
   });
 });
 
-// User logout
 app.post("/key/logout", (req, res) => {
   req.session.userKey = null;
   res.json({ message: "Logged out" });
 });
 
-// Start server
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
